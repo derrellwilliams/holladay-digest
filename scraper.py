@@ -68,9 +68,9 @@ def load_processed(conn: sqlite3.Connection) -> set:
 
 
 def load_meeting_ids(conn: sqlite3.Connection) -> dict:
-    """(meeting_type, meeting_date) → row id. Official minutes often arrive weeks after the transcript, under a new URL."""
-    rows = conn.execute("SELECT id, meeting_type, meeting_date FROM meeting_summaries WHERE meeting_date IS NOT NULL").fetchall()
-    return {(t, d): i for i, t, d in rows}
+    """(meeting_type, meeting_date) → (row id, url). Official minutes often arrive weeks after the transcript, under a new URL."""
+    rows = conn.execute("SELECT id, meeting_type, meeting_date, pdf_url FROM meeting_summaries WHERE meeting_date IS NOT NULL").fetchall()
+    return {(t, d): (i, u) for i, t, d, u in rows}
 
 
 # ── Scraping ───────────────────────────────────────────────────────────────────
@@ -844,14 +844,15 @@ def main() -> None:
             continue
         print("OK")
 
-        # Same meeting already summarized (usually from its transcript): replace that row in place, no email
-        existing_id = meeting_ids.get((meeting_type, meeting_date))
-        if existing_id:
+        # Official minutes for a meeting summarized from its transcript: replace that row in place, no email
+        existing_id, existing_url = meeting_ids.get((meeting_type, meeting_date), (None, ""))
+        if existing_id and "GetMinutesFile" in url and "GetMinutesFile" not in existing_url:
             conn.execute(
-                "UPDATE meeting_summaries SET pdf_url = ?, summary = ? WHERE id = ?",
+                "UPDATE meeting_summaries SET pdf_url = ?, summary = ?, created_at = datetime('now') WHERE id = ?",
                 (url, summary, existing_id),
             )
             conn.commit()
+            meeting_ids[(meeting_type, meeting_date)] = (existing_id, url)
             processed.add(url)
             succeeded += 1
             print(f"  Replaced existing summary (id {existing_id}), no email.\n")
@@ -859,7 +860,7 @@ def main() -> None:
             continue
 
         # Save to DB
-        conn.execute(
+        cursor = conn.execute(
             """
             INSERT OR REPLACE INTO meeting_summaries
                 (meeting_type, meeting_date, pdf_url, summary)
@@ -868,6 +869,8 @@ def main() -> None:
             (meeting_type, meeting_date, url, summary),
         )
         conn.commit()
+        if meeting_date:
+            meeting_ids[(meeting_type, meeting_date)] = (cursor.lastrowid, url)
 
         processed.add(url)
         new_meetings_for_digest.append({
