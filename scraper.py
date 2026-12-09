@@ -67,6 +67,12 @@ def load_processed(conn: sqlite3.Connection) -> set:
     return {row[0] for row in rows}
 
 
+def load_meeting_ids(conn: sqlite3.Connection) -> dict:
+    """(meeting_type, meeting_date) → row id. Official minutes often arrive weeks after the transcript, under a new URL."""
+    rows = conn.execute("SELECT id, meeting_type, meeting_date FROM meeting_summaries WHERE meeting_date IS NOT NULL").fetchall()
+    return {(t, d): i for i, t, d in rows}
+
+
 # ── Scraping ───────────────────────────────────────────────────────────────────
 def fetch_meetings_page(session: requests.Session, date_from: str, date_to: str, base_url: str) -> Optional[BeautifulSoup]:
     """
@@ -769,6 +775,7 @@ def main() -> None:
     conn = sqlite3.connect(DB_FILE)
     init_db(conn)
     processed = load_processed(conn)
+    meeting_ids = load_meeting_ids(conn)
     claude = anthropic.Anthropic(api_key=api_key)
     session = requests.Session()
 
@@ -836,6 +843,20 @@ def main() -> None:
             print(f"failed: {e}")
             continue
         print("OK")
+
+        # Same meeting already summarized (usually from its transcript): replace that row in place, no email
+        existing_id = meeting_ids.get((meeting_type, meeting_date))
+        if existing_id:
+            conn.execute(
+                "UPDATE meeting_summaries SET pdf_url = ?, summary = ? WHERE id = ?",
+                (url, summary, existing_id),
+            )
+            conn.commit()
+            processed.add(url)
+            succeeded += 1
+            print(f"  Replaced existing summary (id {existing_id}), no email.\n")
+            time.sleep(0.5)
+            continue
 
         # Save to DB
         conn.execute(
