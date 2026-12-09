@@ -1,5 +1,8 @@
 # Holladay Digest
 
+<img width="2000" height="1264" alt="homepage" src="https://github.com/user-attachments/assets/0437f844-5ce5-4589-b10c-80fb6b8747c0" />
+
+
 Plain-language AI summaries of every Holladay, UT City Council and Planning Commission meeting. Live at [holladay.fyi](https://holladay.fyi).
 
 It works with any city that publishes minutes on the [OneSuite](https://suiteonemedia.com) portal.
