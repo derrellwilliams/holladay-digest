@@ -24,27 +24,32 @@ body {
   from { opacity: 0; }
 }
 
-[data-intro] .intro-letter {
+/* Hold the whole intro until the hero image is ready (HalftoneHero sets data-hero-ready). The animations are only
+   attached once it's ready, rather than starting paused: Safari doesn't reliably resume a paused animation from the
+   start, so the intro jumped to its end state there. Until then, everything sits at its "from" state. */
+[data-intro]:not([data-hero-ready]) .intro-letter {
+  transform: translateY(105%);
+}
+[data-intro]:not([data-hero-ready]) :is(.intro-fade, .intro-row, .intro-copy, .intro-card) {
+  opacity: 0;
+}
+[data-intro][data-hero-ready] .intro-letter {
   animation: letter-rise 600ms var(--ease-out) both;
   animation-delay: calc(250ms + var(--i) * 30ms);
 }
-[data-intro] .intro-row {
+[data-intro][data-hero-ready] .intro-row {
   animation: row-rise 400ms var(--ease-out) both;
   animation-delay: calc(1000ms + var(--i) * 30ms);
 }
-[data-intro] .intro-fade {
+[data-intro][data-hero-ready] .intro-fade {
   animation: fade-in 600ms var(--ease-out) both;
 }
 /* Longer, gentler curve than the rest so the copy visibly fades rather than snapping in */
-[data-intro] .intro-copy {
+[data-intro][data-hero-ready] .intro-copy {
   animation: row-rise 1000ms ease 1300ms both;
 }
-[data-intro] .intro-card {
+[data-intro][data-hero-ready] .intro-card {
   animation: row-rise 400ms var(--ease-out) 1900ms both;
-}
-/* Hold the whole intro until the hero image is ready (HalftoneHero sets data-hero-ready) */
-[data-intro]:not([data-hero-ready]) :is(.intro-letter, .intro-fade, .intro-row, .intro-copy, .intro-card) {
-  animation-play-state: paused;
 }
 
 /* Soft fade at the bottom of the scrolling date list */
@@ -80,11 +85,13 @@ body {
 @media (prefers-reduced-motion: reduce) {
   [data-intro] .intro-letter,
   [data-intro] .intro-row {
-    animation: none;
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
   }
   /* Content still arrives in order, just without the rise */
-  [data-intro] .intro-copy,
-  [data-intro] .intro-card {
+  [data-intro][data-hero-ready] .intro-copy,
+  [data-intro][data-hero-ready] .intro-card {
     animation-name: fade-in;
   }
   .press:active {
