@@ -20,8 +20,13 @@ export default function HalftoneHero() {
     let frame = 0;
     // Safari preloads the page while you type the address, before it's on screen: hold the intro until it's visible
     const setReady = () => {
-      if (document.visibilityState === 'visible') document.documentElement.setAttribute('data-hero-ready', '');
-      else document.addEventListener('visibilitychange', setReady, { once: true });
+      if (document.visibilityState === 'visible') {
+        document.documentElement.setAttribute('data-hero-ready', '');
+        // Mark the intro as seen only once it actually plays, so a preload that's never shown doesn't use it up
+        try {
+          sessionStorage.setItem('intro', '1');
+        } catch {}
+      } else document.addEventListener('visibilitychange', setReady, { once: true });
     };
     // Give the canvas a frame to draw before revealing it
     const start = () => (frame = requestAnimationFrame(() => (frame = requestAnimationFrame(setReady))));

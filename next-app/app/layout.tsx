@@ -36,7 +36,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(!sessionStorage.getItem('intro')){document.documentElement.setAttribute('data-intro','');sessionStorage.setItem('intro','1')}}catch(e){}`,
+            __html: `try{if(!sessionStorage.getItem('intro'))document.documentElement.setAttribute('data-intro','')}catch(e){}`,
           }}
         />
       </head>
