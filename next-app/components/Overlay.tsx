@@ -36,7 +36,10 @@ export default function Overlay({ label, origin, onClose, children }: OverlayPro
     const page = document.getElementById('page');
     const trigger = document.activeElement as HTMLElement | null;
     if (page) page.inert = true;
-    document.body.style.overflow = 'hidden';
+    // Lock the scroll on <html>, not <body>: in Safari, overflow on body unpins the sticky hero, so the page behind
+    // jumped while the overlay's clip-path opened and closed over it
+    const root = document.documentElement;
+    root.style.overflow = 'hidden';
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -45,7 +48,7 @@ export default function Overlay({ label, origin, onClose, children }: OverlayPro
 
     return () => {
       if (page) page.inert = false;
-      document.body.style.overflow = '';
+      root.style.overflow = '';
       window.removeEventListener('keydown', onKey);
       trigger?.focus();
     };

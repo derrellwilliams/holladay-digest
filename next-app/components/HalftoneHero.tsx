@@ -18,7 +18,11 @@ export default function HalftoneHero() {
   useEffect(() => {
     const wrap = imageRef.current!;
     let frame = 0;
-    const setReady = () => document.documentElement.setAttribute('data-hero-ready', '');
+    // Safari preloads the page while you type the address, before it's on screen: hold the intro until it's visible
+    const setReady = () => {
+      if (document.visibilityState === 'visible') document.documentElement.setAttribute('data-hero-ready', '');
+      else document.addEventListener('visibilitychange', setReady, { once: true });
+    };
     // Give the canvas a frame to draw before revealing it
     const start = () => (frame = requestAnimationFrame(() => (frame = requestAnimationFrame(setReady))));
     const observer = new MutationObserver(() => {
@@ -33,6 +37,7 @@ export default function HalftoneHero() {
       observer.disconnect();
       cancelAnimationFrame(frame);
       clearTimeout(fallback);
+      document.removeEventListener('visibilitychange', setReady);
     };
   }, []);
 
