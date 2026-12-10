@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Keep the scrollbar's space when an overlay locks the scroll, so the page doesn't widen and shift with a mouse attached */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   text-wrap: pretty;
 }
