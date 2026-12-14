@@ -738,7 +738,7 @@ def _with_dark_mode(doc: str) -> str:
 
 def build_digest_html(meeting: dict, unsubscribe_url: str) -> str:
     """Light email: a forest halftone masthead, then the title, In Brief and numbered decisions on white.
-    The masthead's dots are a tiled image, which mail apps' dark modes don't recolor (bgcolor is the fallback).
+    The masthead's dots and wordmark are images, which mail apps' dark modes don't recolor (bgcolor is the fallback).
     Clients that honor prefers-color-scheme get a matching dark version (pine body, paper text)."""
     title = html.escape(meeting_title(meeting["meeting_type"]))
     kicker = f'{html.escape(_canonical_type(meeting["meeting_type"]))} · {_plain_date(meeting.get("meeting_date"))}'.upper()
@@ -761,7 +761,7 @@ def build_digest_html(meeting: dict, unsubscribe_url: str) -> str:
   @media (max-width: 620px) {{
     .wrap {{ padding: 0 !important; }}
     .px {{ padding-left: 22px !important; padding-right: 22px !important; }}
-    .mast {{ font-size: 38px !important; }}
+    .mast {{ width: 147px !important; height: 79px !important; }}
     .num {{ width: 32px !important; }}
   }}
   :root {{ color-scheme: light dark; }}
@@ -778,11 +778,12 @@ def build_digest_html(meeting: dict, unsubscribe_url: str) -> str:
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#E9EDE5" style="background:#E9EDE5;">
     <tr><td class="wrap" align="center" style="padding:40px 24px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#FFFFFF" style="max-width:640px;background:#FFFFFF;">
-        <tr><td class="px" bgcolor="#16290F" background="{SITE_URL}/email-dots.png" style="background-color:#16290F;background-image:url('{SITE_URL}/email-dots.png');background-size:9px 9px;padding:40px 60px 36px;">
-          <p style="margin:0;font-family:{EMAIL_MONO};font-size:12px;letter-spacing:0.1em;color:#8FFF7A;">{kicker}</p>
-          <p class="mast" style="margin:56px 0 0 0;font-family:{EMAIL_SANS};font-weight:500;font-size:52px;line-height:0.95;letter-spacing:-0.025em;color:#EEF2EA;">Holladay<br>Digest</p>
+        <tr><td class="px" bgcolor="#16290F" background="{SITE_URL}/email-dots.png" style="background-color:#16290F;background-image:url('{SITE_URL}/email-dots.png');background-size:9px 9px;padding:72px 60px 40px;">
+          <!-- The wordmark is an image so Gmail's dark mode can't recolor it (next-app/public/email-wordmark.png, 2x) -->
+          <img class="mast" src="{SITE_URL}/email-wordmark.png" width="201" height="108" alt="Holladay Digest" style="display:block;width:201px;height:108px;border:0;font-family:{EMAIL_SANS};font-size:40px;line-height:1;color:#EEF2EA;">
         </td></tr>
         <tr><td class="px" style="padding:44px 60px 48px;">
+          <p style="margin:0 0 12px 0;font-family:{EMAIL_MONO};font-size:12px;letter-spacing:0.1em;color:{_mix(INK, 0.7)};">{kicker}</p>
           <h1 style="margin:0;font-family:{EMAIL_SANS};font-weight:500;font-size:28px;line-height:1.2;letter-spacing:-0.01em;color:#16290F;">{title}</h1>
           {body_html}
           <!-- Inline buttons wrap onto two lines on narrow phones -->
