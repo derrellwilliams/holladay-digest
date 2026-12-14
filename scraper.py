@@ -61,6 +61,17 @@ def init_db(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+# The city sometimes posts minutes months late; those go on the site but not in the inbox
+EMAIL_MAX_AGE_DAYS = 30
+
+
+def is_recent(date_str: Optional[str]) -> bool:
+    try:
+        return datetime.now() - datetime.strptime(date_str or "", "%b %d, %Y") <= timedelta(days=EMAIL_MAX_AGE_DAYS)
+    except ValueError:
+        return False
+
+
 # ── Processed-PDF tracking ─────────────────────────────────────────────────────
 def load_processed(conn: sqlite3.Connection) -> set:
     rows = conn.execute("SELECT pdf_url FROM meeting_summaries").fetchall()
@@ -347,12 +358,12 @@ EMAIL_SANS = "'Zalando Sans','Helvetica Neue',Arial,sans-serif"
 EMAIL_MONO = "'Roboto Mono',Menlo,Consolas,monospace"
 SITE_URL = "https://www.holladay.fyi"
 
-PINE = (0x0F, 0x1A, 0x0D)
-PAPER = (0xEE, 0xF2, 0xEA)
+INK = (0x16, 0x29, 0x0F)  # forest, as text on the white body
+WHITE = (0xFF, 0xFF, 0xFF)
 
 
-def _mix(fg: tuple, alpha: float, bg: tuple = PINE) -> str:
-    """Solid hex for a translucent color over the card (email clients handle rgba unevenly)."""
+def _mix(fg: tuple, alpha: float, bg: tuple = WHITE) -> str:
+    """Solid hex for a translucent color over the body (email clients handle rgba unevenly)."""
     return "#" + "".join(f"{round(f * alpha + b * (1 - alpha)):02X}" for f, b in zip(fg, bg))
 
 
@@ -480,7 +491,7 @@ def _is_empty_section(section: dict) -> bool:
 def _inline(text: str) -> str:
     """Escape, then render **bold** and *italic*."""
     text = html.escape(text, quote=False)
-    text = re.sub(r"\*\*([^*]+)\*\*", rf'<strong style="font-weight:500;color:{_mix(PAPER, 1)};">\1</strong>', text)
+    text = re.sub(r"\*\*([^*]+)\*\*", rf'<strong style="font-weight:500;color:{_mix(INK, 1)};">\1</strong>', text)
     return re.sub(r"\*([^*\s][^*]*)\*", r"<em>\1</em>", text)
 
 
@@ -489,7 +500,7 @@ def _p(text: str, color: str, size: int = 16, extra: str = "") -> str:
 
 
 def _note(text: str) -> str:
-    return _p(text, _mix(PAPER, 0.45), 13, "font-style:italic;")
+    return _p(text, _mix(INK, 0.7), 13, "font-style:italic;")
 
 
 def _mono_label(text: str, color: str) -> str:
@@ -498,12 +509,12 @@ def _mono_label(text: str, color: str) -> str:
 
 def _render_children(children: list[dict]) -> str:
     kids = "".join(
-        f'<p style="margin:0 0 6px 0;font-family:{EMAIL_SANS};font-size:15px;line-height:1.6;color:{_mix(PAPER, 0.65)};">'
-        + (f'<span style="font-weight:500;color:{_mix(PAPER, 0.85)};">{_inline(c["label"])}: </span>' if c["label"] else "")
+        f'<p style="margin:0 0 6px 0;font-family:{EMAIL_SANS};font-size:15px;line-height:1.6;color:{_mix(INK, 0.65)};">'
+        + (f'<span style="font-weight:500;color:{_mix(INK, 0.85)};">{_inline(c["label"])}: </span>' if c["label"] else "")
         + f'{_inline(c["body"])}</p>'
         for c in children
     )
-    return f'<div style="margin-top:8px;padding-left:14px;border-left:1px solid {_mix(PAPER, 0.1)};">{kids}</div>'
+    return f'<div style="margin-top:8px;padding-left:14px;border-left:1px solid {_mix(INK, 0.1)};">{kids}</div>'
 
 
 def _render_item(item: dict, dim_housekeeping: bool) -> str:
@@ -513,15 +524,15 @@ def _render_item(item: dict, dim_housekeeping: bool) -> str:
     if not item["label"]:
         return (
             '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 14px 0;"><tr>'
-            f'<td valign="top" width="18" style="width:18px;padding-top:10px;"><div style="width:6px;height:6px;font-size:0;line-height:0;background:{_mix(PAPER, 0.3)};">&nbsp;</div></td>'
-            f'<td valign="top"><p style="margin:0;font-family:{EMAIL_SANS};font-size:16px;line-height:1.6;color:{_mix(PAPER, 0.85)};">{_inline(item["body"])}</p>{children}</td>'
+            f'<td valign="top" width="18" style="width:18px;padding-top:10px;"><div style="width:6px;height:6px;font-size:0;line-height:0;background:{_mix(INK, 0.3)};">&nbsp;</div></td>'
+            f'<td valign="top"><p style="margin:0;font-family:{EMAIL_SANS};font-size:16px;line-height:1.6;color:{_mix(INK, 0.85)};">{_inline(item["body"])}</p>{children}</td>'
             "</tr></table>"
         )
 
     dim = dim_housekeeping and HOUSEKEEPING.search(item["label"])
-    out = [f'<p style="margin:0;font-family:{EMAIL_SANS};font-weight:700;font-size:{15 if dim else 17}px;line-height:1.3;color:{_mix(PAPER, 0.6 if dim else 1)};">{_inline(item["label"])}</p>']
+    out = [f'<p style="margin:0;font-family:{EMAIL_SANS};font-weight:700;font-size:{15 if dim else 17}px;line-height:1.3;color:{_mix(INK, 0.6 if dim else 1)};">{_inline(item["label"])}</p>']
     if item["body"]:
-        out.append(f'<p style="margin:4px 0 0 0;font-family:{EMAIL_SANS};font-size:{14 if dim else 16}px;line-height:1.625;color:{_mix(PAPER, 0.5 if dim else 0.75)};">{_inline(item["body"])}</p>')
+        out.append(f'<p style="margin:4px 0 0 0;font-family:{EMAIL_SANS};font-size:{14 if dim else 16}px;line-height:1.625;color:{_mix(INK, 0.5 if dim else 0.75)};">{_inline(item["body"])}</p>')
     return f'<div style="margin:0 0 16px 0;">{"".join(out)}{children}</div>'
 
 
@@ -530,8 +541,8 @@ def _render_table(block: dict, section_key: str) -> str:
     # Two columns (Field | Details, Member | Vote, Motion | …) read best as label/value pairs
     if section_key != "actions" and rows and all(len(r) == 2 for r in rows):
         trs = "".join(
-            f'<tr><td valign="top" style="padding:3px 16px 3px 0;width:130px;">{_mono_label(r[0].replace("**", ""), _mix(PAPER, 0.5))}</td>'
-            f'<td valign="top" style="padding:2px 0;font-family:{EMAIL_SANS};font-size:16px;line-height:1.5;color:{_mix(PAPER, 0.85)};">{_inline(r[1])}</td></tr>'
+            f'<tr><td valign="top" style="padding:3px 16px 3px 0;width:130px;">{_mono_label(r[0].replace("**", ""), _mix(INK, 0.5))}</td>'
+            f'<td valign="top" style="padding:2px 0;font-family:{EMAIL_SANS};font-size:16px;line-height:1.5;color:{_mix(INK, 0.85)};">{_inline(r[1])}</td></tr>'
             for r in rows
         )
         return f'<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 16px 0;">{trs}</table>'
@@ -546,14 +557,14 @@ def _render_table(block: dict, section_key: str) -> str:
                 continue
             if col == responsible_col:
                 tags.append(
-                    f'<span style="display:inline-block;margin:6px 10px 0 0;padding:2px 8px;border:1px solid {_mix(PAPER, 0.2)};border-radius:4px;'
-                    f'font-family:{EMAIL_MONO};font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:{_mix(PAPER, 0.7)};">{html.escape(cell.replace("**", ""))}</span>'
+                    f'<span style="display:inline-block;margin:6px 10px 0 0;padding:2px 8px;border:1px solid {_mix(INK, 0.2)};border-radius:4px;'
+                    f'font-family:{EMAIL_MONO};font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:{_mix(INK, 0.7)};">{html.escape(cell.replace("**", ""))}</span>'
                 )
             else:
-                label = _mono_label(header[col], _mix(PAPER, 0.45)) + "&nbsp;" if col < len(header) and header[col] else ""
-                tags.append(f'<span style="display:inline-block;margin:6px 10px 0 0;font-family:{EMAIL_SANS};font-size:14px;color:{_mix(PAPER, 0.55)};">{label}{_inline(cell)}</span>')
+                label = _mono_label(header[col], _mix(INK, 0.45)) + "&nbsp;" if col < len(header) and header[col] else ""
+                tags.append(f'<span style="display:inline-block;margin:6px 10px 0 0;font-family:{EMAIL_SANS};font-size:14px;color:{_mix(INK, 0.55)};">{label}{_inline(cell)}</span>')
         items.append(
-            f'<div style="margin:0 0 16px 0;"><p style="margin:0;font-family:{EMAIL_SANS};font-size:16px;line-height:1.625;color:{_mix(PAPER, 1)};">{_inline(r[0])}</p>{"".join(tags)}</div>'
+            f'<div style="margin:0 0 16px 0;"><p style="margin:0;font-family:{EMAIL_SANS};font-size:16px;line-height:1.625;color:{_mix(INK, 1)};">{_inline(r[0])}</p>{"".join(tags)}</div>'
         )
     return "".join(items)
 
@@ -567,23 +578,39 @@ def _render_block(block: dict, section_key: str) -> str:
     if kind == "note":
         return _note(_inline(block["text"]))
     if kind == "sub":
-        return f'<p style="margin:8px 0 10px 0;font-family:{EMAIL_SANS};font-weight:700;font-size:18px;line-height:1.3;color:{_mix(PAPER, 1)};">{_inline(block["text"])}</p>'
+        return f'<p style="margin:8px 0 10px 0;font-family:{EMAIL_SANS};font-weight:700;font-size:18px;line-height:1.3;color:{_mix(INK, 1)};">{_inline(block["text"])}</p>'
     # Fully italic lines are asides, e.g. "*(Individual votes not recorded)*"
     if re.match(r"^\*[^*].*\*$", block["text"]):
         return _note(html.escape(block["text"][1:-1], quote=False))
-    return _p(_inline(block["text"]), _mix(PAPER, 0.85))
+    return _p(_inline(block["text"]), _mix(INK, 0.85))
 
 
-def render_summary_html(summary: str, after_brief: str = "") -> str:
-    """Email body for a meeting summary: In Brief, `after_brief` (the PDF button), caveats, then each section."""
+def _render_numbered(blocks: list[dict]) -> str:
+    """Decisions as a numbered list (01, 02…) under a heavy rule; other blocks render as usual."""
+    rows, n = [], 0
+    for b in blocks:
+        if b["kind"] != "list":
+            rows.append(f'<tr><td colspan="2" style="padding:18px 0 0 0;">{_render_block(b, "decisions")}</td></tr>')
+            continue
+        for it in b["items"]:
+            n += 1
+            rows.append(
+                f'<tr><td valign="top" width="44" class="num" style="width:44px;padding:20px 0 4px 0;border-top:{"0" if n == 1 else "1px solid " + _mix(INK, 0.1)};'
+                f'font-family:{EMAIL_MONO};font-size:12px;line-height:22px;color:{_mix(INK, 0.7)};">{n:02d}</td>'
+                f'<td valign="top" style="padding:18px 0 2px 0;border-top:{"0" if n == 1 else "1px solid " + _mix(INK, 0.1)};">{_render_item(it, False)}</td></tr>'
+            )
+    return f'<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-top:36px;border-top:2px solid {_mix(INK, 1)};">{"".join(rows)}</table>'
+
+
+def render_summary_html(summary: str) -> str:
+    """Email body for a meeting summary: In Brief, caveats, then the numbered decisions.
+    Votes, action items and notes stay on the site; summaries without decisions show every section."""
     sections = parse_summary(summary)
     out = []
 
     brief = next((s for s in sections if s["key"] == "brief"), None)
     if brief:
-        out.append(f'<p style="margin:32px 0 0 0;font-family:{EMAIL_SANS};font-size:16px;line-height:1.625;color:{_mix(PAPER, 1)};">{_inline(_flat_text(brief["blocks"]))}</p>')
-    # Summaries without an In Brief get it right under the title
-    out.append(after_brief)
+        out.append(f'<p style="margin:16px 0 0 0;font-family:{EMAIL_SANS};font-size:18px;line-height:1.6;color:{_mix(INK, 0.9)};">{_inline(_flat_text(brief["blocks"]))}</p>')
 
     # From the overview, keep only quoted caveats (e.g. incomplete minutes) — never quorum, attendance, time or location
     overview = next((s for s in sections if s["key"] == "overview"), None)
@@ -591,12 +618,17 @@ def render_summary_html(summary: str, after_brief: str = "") -> str:
         if b["kind"] == "note" and not LOGISTICS.search(b["text"]):
             out.append(f'<div style="margin-top:16px;">{_note(_inline(b["text"]))}</div>')
 
-    rule = f"margin-top:40px;padding-top:20px;border-top:1px solid {_mix(PAPER, 0.1)};"
+    decisions = next((s for s in sections if s["key"] == "decisions" and not _is_empty_section(s)), None)
+    if decisions:
+        out.append(_render_numbered(decisions["blocks"]))
+        return "\n".join(out)
+
+    rule = f"margin-top:40px;padding-top:20px;border-top:1px solid {_mix(INK, 0.1)};"
     for s in sections:
         # "No votes were recorded…" style sections are hidden, as on the site
         if s["key"] in ("brief", "overview") or _is_empty_section(s):
             continue
-        label = _mono_label(SECTION_TITLES[s["key"]], _mix(PAPER, 0.7)) if s["key"] in SECTION_TITLES else ""
+        label = _mono_label(SECTION_TITLES[s["key"]], _mix(INK, 0.7)) if s["key"] in SECTION_TITLES else ""
         body = "".join(_render_block(b, s["key"]) for b in s["blocks"])
         out.append(f'<div style="{rule}">{label}<div style="margin-top:20px;">{body}</div></div>')
 
@@ -650,48 +682,52 @@ def _plain_date(date_str: Optional[str]) -> str:
 
 
 def build_digest_html(meeting: dict, unsubscribe_url: str) -> str:
-    """Simple dark green email: masthead, then the meeting on a card as it appears on the site."""
+    """Light email: a forest halftone masthead, then the title, In Brief and numbered decisions on white.
+    The masthead's dots are a tiled image, which mail apps' dark modes don't recolor (bgcolor is the fallback)."""
     title = html.escape(meeting_title(meeting["meeting_type"]))
+    kicker = f'{html.escape(_canonical_type(meeting["meeting_type"]))} · {_plain_date(meeting.get("meeting_date"))}'.upper()
+    meeting_url = f"{SITE_URL}/?m={meeting['id']}"
+    pill = f"font-family:{EMAIL_SANS};font-size:15px;line-height:20px;text-decoration:none;white-space:nowrap;display:inline-block;border-radius:999px;"
     pdf_button = ""
     if meeting.get("pdf_url"):
-        pdf_button = f"""
-          <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0 0;">
-            <tr><td style="border:1px solid #8FFF7A;border-radius:6px;">
-              <a href="{html.escape(meeting['pdf_url'])}" style="display:inline-block;padding:8px 16px;font-family:{EMAIL_MONO};font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#8FFF7A;text-decoration:none;white-space:nowrap;">View PDF</a>
-            </td></tr>
-          </table>"""
-    body_html = render_summary_html(meeting["summary"], pdf_button)
+        pdf_button = f"""<a href="{html.escape(meeting['pdf_url'])}" style="{pill}margin:12px 0 0 0;padding:13px 18px;border:1px solid #C9D1C4;color:#16290F;">View PDF</a>"""
+    body_html = render_summary_html(meeting["summary"])
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
 <link href="https://fonts.googleapis.com/css2?family=Zalando+Sans:wght@400;500;700&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
   @media (max-width: 620px) {{
-    .px {{ padding-left: 20px !important; padding-right: 20px !important; }}
-    /* Phones: a narrower margin around the card */
-    .wrap {{ padding: 32px 24px !important; }}
+    .wrap {{ padding: 0 !important; }}
+    .px {{ padding-left: 22px !important; padding-right: 22px !important; }}
+    .mast {{ font-size: 38px !important; }}
+    .num {{ width: 32px !important; }}
   }}
 </style>
 </head>
-<body style="margin:0;padding:0;background:#16290F;text-wrap:pretty;" bgcolor="#16290F">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#16290F" style="background:#16290F;">
-    <tr><td class="wrap" align="center" style="padding:48px 24px;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;">
-        <tr><td style="padding:0 0 28px 0;">
-          <p style="margin:0;font-family:{EMAIL_SANS};font-weight:500;font-size:36px;line-height:1.1;letter-spacing:-0.01em;color:#EEF2EA;">Holladay Digest</p>
+<body style="margin:0;padding:0;background:#E9EDE5;text-wrap:pretty;" bgcolor="#E9EDE5">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#E9EDE5" style="background:#E9EDE5;">
+    <tr><td class="wrap" align="center" style="padding:40px 24px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#FFFFFF" style="max-width:640px;background:#FFFFFF;">
+        <tr><td class="px" bgcolor="#16290F" background="{SITE_URL}/email-dots.png" style="background-color:#16290F;background-image:url('{SITE_URL}/email-dots.png');background-size:9px 9px;padding:40px 60px 36px;">
+          <p style="margin:0;font-family:{EMAIL_MONO};font-size:12px;letter-spacing:0.1em;color:#8FFF7A;">{kicker}</p>
+          <p class="mast" style="margin:56px 0 0 0;font-family:{EMAIL_SANS};font-weight:500;font-size:52px;line-height:0.95;letter-spacing:-0.025em;color:#EEF2EA;">Holladay<br>Digest</p>
         </td></tr>
-        <tr><td bgcolor="#0F1A0D" class="px" style="background:#0F1A0D;padding:48px;">
-          <p style="margin:0;font-family:{EMAIL_MONO};font-size:12px;color:{_mix(PAPER, 0.7)};">{_plain_date(meeting.get("meeting_date"))}</p>
-          <h1 style="margin:16px 0 0 0;font-family:{EMAIL_SANS};font-weight:400;font-size:24px;line-height:1.25;color:#EEF2EA;">{title}</h1>
+        <tr><td class="px" style="padding:44px 60px 48px;">
+          <h1 style="margin:0;font-family:{EMAIL_SANS};font-weight:500;font-size:28px;line-height:1.2;letter-spacing:-0.01em;color:#16290F;">{title}</h1>
           {body_html}
+          <!-- Inline buttons wrap onto two lines on narrow phones -->
+          <p style="margin:16px 0 0 0;">
+            <a href="{meeting_url}" style="{pill}margin:12px 12px 0 0;padding:14px 20px;background:#16290F;color:#EEF2EA;font-weight:500;">Votes, action items and more</a>{pdf_button}
+          </p>
         </td></tr>
-        <tr><td style="padding:24px 0 0 0;">
-          <p style="margin:0;font-family:{EMAIL_MONO};font-size:12px;line-height:1.6;color:#7D9475;">You're receiving this because you subscribed to <a href="{SITE_URL}" style="color:#7D9475;text-decoration:underline;">Holladay Digest</a>. <a href="{html.escape(unsubscribe_url)}" style="color:#7D9475;text-decoration:underline;">Unsubscribe</a></p>
+        <tr><td class="px" bgcolor="#F3F5F0" style="background:#F3F5F0;padding:20px 60px;">
+          <p style="margin:0;font-family:{EMAIL_MONO};font-size:11px;line-height:1.6;color:#5B6B55;">You're receiving this because you subscribed to <a href="{SITE_URL}" style="color:#5B6B55;text-decoration:underline;">Holladay Digest</a>. <a href="{html.escape(unsubscribe_url)}" style="color:#5B6B55;text-decoration:underline;">Unsubscribe</a></p>
         </td></tr>
       </table>
     </td></tr>
@@ -811,6 +847,13 @@ def main() -> None:
         print(f"[{i}/{len(new_links)}] {meeting_type} | {meeting_date or 'date unknown'}")
         print(f"  mid={mid}  →  {url}")
 
+        # Meeting already on the site: only official minutes replacing a transcript summary go further.
+        # Anything else (a transcript, or minutes re-posted under a new URL) is skipped before summarizing.
+        existing_id, existing_url = meeting_ids.get((meeting_type, meeting_date), (None, ""))
+        if existing_id and ("GetMinutesFile" not in url or "GetMinutesFile" in existing_url):
+            print(f"  Already summarized (id {existing_id}), skipping.\n")
+            continue
+
         # Download PDF or fetch transcript page
         if "GetMinutesFile" in url:
             print("  Downloading...", end=" ", flush=True)
@@ -845,8 +888,7 @@ def main() -> None:
         print("OK")
 
         # Official minutes for a meeting summarized from its transcript: replace that row in place, no email
-        existing_id, existing_url = meeting_ids.get((meeting_type, meeting_date), (None, ""))
-        if existing_id and "GetMinutesFile" in url and "GetMinutesFile" not in existing_url:
+        if existing_id:
             conn.execute(
                 "UPDATE meeting_summaries SET pdf_url = ?, summary = ?, created_at = datetime('now') WHERE id = ?",
                 (url, summary, existing_id),
@@ -873,7 +915,12 @@ def main() -> None:
             meeting_ids[(meeting_type, meeting_date)] = (cursor.lastrowid, url)
 
         processed.add(url)
+        if not is_recent(meeting_date):
+            print(f"  Older than {EMAIL_MAX_AGE_DAYS} days, added to the site without email.\n")
+            succeeded += 1
+            continue
         new_meetings_for_digest.append({
+            "id": cursor.lastrowid,
             "meeting_type": meeting_type,
             "meeting_date": meeting_date,
             "pdf_url": url,

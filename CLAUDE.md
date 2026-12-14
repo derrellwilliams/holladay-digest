@@ -18,7 +18,7 @@ AI summaries of Holladay, UT city meeting minutes. Live at https://holladay.fyi.
 
 ## Scraper (`scraper.py`)
 
-- Finds new minutes on the OneSuite portal, reads the PDF (pdfplumber) or the event-page transcript, summarizes with `SUMMARY_MODEL` (`claude-opus-5-5`, effort high), stores it in `meeting_summaries.db`, and emails each subscriber their own copy via Resend's batch endpoint (`build_digest_html` mirrors the site's meeting card).
+- Finds new minutes on the OneSuite portal, reads the PDF (pdfplumber) or the event-page transcript, summarizes with `SUMMARY_MODEL` (`claude-opus-5-5`, effort high), stores it in `meeting_summaries.db`, and emails each subscriber their own copy via Resend's batch endpoint (`build_digest_html`: light email with a forest halftone masthead, In Brief and numbered decisions; votes and the rest link to the site).
 - `SUMMARY_PROMPT` sets the summary format the site parses (`##` sections, bullets, tables) and the rules: spell it "Holladay", one spelling per person, roughly 400–800 words.
 - Table `meeting_summaries`: `id, meeting_type, meeting_date ("Oct 20, 2026"), pdf_url, summary, created_at` (shown as "Summarized").
 - `.github/workflows/scrape.yml` runs nightly at 06:00 UTC and commits the DB if it changed.
