@@ -11,7 +11,7 @@
     "@paper-design/shaders-react": "^0.0.81",
     "better-sqlite3": "^13.0.3",
     "motion": "^13.4.2",
-    "next": "^16.4.3",
+    "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "resend": "^6.12.2"
