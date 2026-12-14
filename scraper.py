@@ -681,9 +681,65 @@ def _plain_date(date_str: Optional[str]) -> str:
     return f"{d.strftime('%B')} {d.day} {d.year}"
 
 
+PAPER = (0xEE, 0xF2, 0xEA)
+PINE = (0x0F, 0x1A, 0x0D)
+# Dark-mode twins of the light colors that aren't forest ink (page, body, footer, PDF button border)
+DARK_FIXED = {"#E9EDE5": "#0A1308", "#FFFFFF": "#0F1A0D", "#F3F5F0": "#132210", "#5B6B55": "#8FA388", "#C9D1C4": "#3A4D33"}
+
+
+def _dark_twin(c: str) -> Optional[str]:
+    """Ink at some strength over white → paper at the same strength over pine, as on the site's cards."""
+    if c in DARK_FIXED:
+        return DARK_FIXED[c]
+    a = (255 - int(c[1:3], 16)) / (255 - INK[0])
+    rgb = [int(c[i:i + 2], 16) for i in (1, 3, 5)]
+    if 0 < a <= 1 and all(abs(round(i * a + 255 * (1 - a)) - v) <= 2 for i, v in zip(INK, rgb)):
+        return _mix(PAPER, a, PINE)
+    return None  # lime, paper and other fixed colors stay as they are
+
+
+COLOR_PROPS = (("c", r"(?<![-\w])color:(#[0-9A-F]{6})", "color"), ("b", r"background(?:-color)?:(#[0-9A-F]{6})", "background-color"), ("d", r"solid (#[0-9A-F]{6})", "border-color"))
+
+
+def _with_dark_mode(doc: str) -> str:
+    """Tag each colored element with classes named after its inline colors (c2D3E27 = text, b… = background,
+    d… = border), then fill the dark-mode style block: pine and paper for clients that honor prefers-color-scheme
+    (Apple Mail), and the same colors for Outlook, which marks what it recolors with data-ogsc/data-ogsb."""
+    found = set()
+
+    def tag(m: re.Match) -> str:
+        names = [f"{prefix}{c[1:]}" for prefix, pattern, _ in COLOR_PROPS for c in re.findall(pattern, m.group(2))]
+        found.update(names)
+        if not names:
+            return m.group(0)
+        if 'class="' in m.group(1):
+            return m.group(0).replace('class="', f'class="{" ".join(names)} ', 1)
+        return f'{m.group(1)} class="{" ".join(names)}" style="{m.group(2)}"'
+
+    doc = re.sub(r'(<[a-z0-9]+\b[^>]*?) style="([^"]*)"', tag, doc)
+
+    media, outlook = [], []
+    for name in sorted(found):
+        prop = next(css for prefix, _, css in COLOR_PROPS if prefix == name[0])
+        light = f"#{name[1:]}"
+        dark = _dark_twin(light)
+        mark = "[data-ogsb]" if name[0] == "b" else "[data-ogsc]"
+        if name == "b16290F":  # the masthead stays forest in both modes
+            dark = None
+        if dark:
+            media.append(f".{name} {{ {prop}: {dark} !important; }}")
+        # Outlook gets every color pinned, so it can't lighten the masthead or recolor the lime and paper
+        outlook.append(f"{mark} .{name} {{ {prop}: {dark or light} !important; }}")
+    # The main button flips to lime with forest text in dark mode, like the site's accent
+    media.append(".btn { background-color: #8FFF7A !important; color: #16290F !important; }")
+    outlook += ["[data-ogsb] .btn { background-color: #8FFF7A !important; }", "[data-ogsc] .btn { color: #16290F !important; }"]
+    return doc.replace("/*dark*/", "\n    ".join(media)).replace("/*outlook*/", "\n  ".join(outlook))
+
+
 def build_digest_html(meeting: dict, unsubscribe_url: str) -> str:
     """Light email: a forest halftone masthead, then the title, In Brief and numbered decisions on white.
-    The masthead's dots are a tiled image, which mail apps' dark modes don't recolor (bgcolor is the fallback)."""
+    The masthead's dots are a tiled image, which mail apps' dark modes don't recolor (bgcolor is the fallback).
+    Clients that honor prefers-color-scheme get a matching dark version (pine body, paper text)."""
     title = html.escape(meeting_title(meeting["meeting_type"]))
     kicker = f'{html.escape(_canonical_type(meeting["meeting_type"]))} · {_plain_date(meeting.get("meeting_date"))}'.upper()
     meeting_url = f"{SITE_URL}/?m={meeting['id']}"
@@ -693,13 +749,13 @@ def build_digest_html(meeting: dict, unsubscribe_url: str) -> str:
         pdf_button = f"""<a href="{html.escape(meeting['pdf_url'])}" style="{pill}margin:12px 0 0 0;padding:13px 18px;border:1px solid #C9D1C4;color:#16290F;">View PDF</a>"""
     body_html = render_summary_html(meeting["summary"])
 
-    return f"""<!DOCTYPE html>
+    doc = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light">
-<meta name="supported-color-schemes" content="light">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
 <link href="https://fonts.googleapis.com/css2?family=Zalando+Sans:wght@400;500;700&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
   @media (max-width: 620px) {{
@@ -708,6 +764,14 @@ def build_digest_html(meeting: dict, unsubscribe_url: str) -> str:
     .mast {{ font-size: 38px !important; }}
     .num {{ width: 32px !important; }}
   }}
+  :root {{ color-scheme: light dark; }}
+  @media (prefers-color-scheme: dark) {{
+    /*dark*/
+  }}
+</style>
+<!-- Outlook's selectors get their own block: Gmail drops a whole style block it can't parse -->
+<style>
+  /*outlook*/
 </style>
 </head>
 <body style="margin:0;padding:0;background:#E9EDE5;text-wrap:pretty;" bgcolor="#E9EDE5">
@@ -723,7 +787,7 @@ def build_digest_html(meeting: dict, unsubscribe_url: str) -> str:
           {body_html}
           <!-- Inline buttons wrap onto two lines on narrow phones -->
           <p style="margin:16px 0 0 0;">
-            <a href="{meeting_url}" style="{pill}margin:12px 12px 0 0;padding:14px 20px;background:#16290F;color:#EEF2EA;font-weight:500;">Votes, action items and more</a>{pdf_button}
+            <a class="btn" href="{meeting_url}" style="{pill}margin:12px 12px 0 0;padding:14px 20px;background:#16290F;color:#EEF2EA;font-weight:500;">Votes, action items and more</a>{pdf_button}
           </p>
         </td></tr>
         <tr><td class="px" bgcolor="#F3F5F0" style="background:#F3F5F0;padding:20px 60px;">
@@ -734,6 +798,7 @@ def build_digest_html(meeting: dict, unsubscribe_url: str) -> str:
   </table>
 </body>
 </html>"""
+    return _with_dark_mode(doc)
 
 
 def send_digest(new_meetings: list[dict], resend_api_key: str) -> None:
