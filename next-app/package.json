@@ -10,7 +10,7 @@
   "dependencies": {
     "@paper-design/shaders-react": "^0.0.81",
     "better-sqlite3": "^13.0.3",
-    "motion": "^13.4.2",
+    "motion": "^15.0.1",
     "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
