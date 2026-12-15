@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Roboto_Mono } from 'next/font/google';
 import localFont from 'next/font/local';
+import SiteAnalytics from '@/components/SiteAnalytics';
 import './globals.css';
 
 // Zalando Sans isn't in next/font/google's list yet — self-hosted latin files from Google Fonts
@@ -42,6 +43,8 @@ export default function RootLayout({
       </head>
       <body className={`${zalandoSans.variable} ${robotoMono.variable} font-sans bg-forest text-lime antialiased`}>
         <main id="page">{children}</main>
+        {/* Production only: the CSP blocks the debug script dev would load */}
+        {process.env.NODE_ENV === 'production' && <SiteAnalytics />}
       </body>
     </html>
   );
