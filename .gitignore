@@ -19,3 +19,6 @@ next-app/.next/
 
 # OS
 .DS_Store
+
+# TypeScript incremental build info
+*.tsbuildinfo
