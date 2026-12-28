@@ -1,32 +1,49 @@
+# Weekly updates (Sundays, 7-day cooldown to match min-release-age in ~/.npmrc).
+# CI merges these PRs on its own once every check passes (see .github/workflows/ci.yml).
 version: 2
 updates:
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
   - package-ecosystem: npm
     directory: /next-app
     schedule:
       interval: weekly
+      day: sunday
     cooldown:
       default-days: 7
     groups:
       minor-and-patch:
         update-types: [minor, patch]
     open-pull-requests-limit: 5
+    # Majors are done by the weekly maintenance agent, which can fix code they break.
     ignore:
       - dependency-name: "*"
-        update-types: [version-update:semver-major]
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: weekly
+      day: sunday
     cooldown:
       default-days: 7
     groups:
       minor-and-patch:
         update-types: [minor, patch]
     open-pull-requests-limit: 5
+    # Majors are done by the weekly maintenance agent, which can fix code they break.
     ignore:
       - dependency-name: "*"
-        update-types: [version-update:semver-major]
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+    # Majors are done by the weekly maintenance agent, which can fix code they break.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

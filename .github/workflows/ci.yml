@@ -1,0 +1,42 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  secrets:
+    uses: derrellwilliams/shared-workflows/.github/workflows/secrets.yml@main
+  web:
+    uses: derrellwilliams/shared-workflows/.github/workflows/node.yml@main
+    with:
+      directory: next-app
+      node-version: "24"
+      run: |
+        npx tsc --noEmit
+        npm run build
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -m py_compile scraper.py
+  # Merges Dependabot and `automerge`-labelled PRs once everything above passed.
+  automerge:
+    needs: [secrets, web, python]
+    uses: derrellwilliams/shared-workflows/.github/workflows/automerge.yml@main
+    permissions:
+      contents: write
+      pull-requests: write
+      statuses: read
