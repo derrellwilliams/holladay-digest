@@ -19,7 +19,8 @@ jobs:
       node-version: "24"
       run: |
         npx tsc --noEmit
-        npm run build
+        # The Resend client is created when the route loads; the build never sends mail.
+        RESEND_API_KEY=re_ci_placeholder npm run build
   python:
     runs-on: ubuntu-latest
     timeout-minutes: 15
