@@ -11,7 +11,7 @@
     "@paper-design/shaders-react": "^0.0.84",
     "@vercel/analytics": "^2.0.1",
     "better-sqlite3": "^13.2.0",
-    "motion": "^13.5.1",
+    "motion": "^15.0.3",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -21,13 +21,13 @@
     "node": "24.x"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^7.6.9",
-    "@types/node": "^22",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.7.1",
     "postcss": "^8",
     "tailwindcss": "^3.3.0",
-    "typescript": "^5"
+    "typescript": "^7.1.2"
   }
 }
