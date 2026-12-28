@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # `labeled` lets an `automerge` label added after the PR opened trigger the merge.
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
